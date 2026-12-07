@@ -30,7 +30,7 @@ reads its epochs from `../epoch_drift`.
 | `:sig 2.5` | set sigma exactly |
 | alt+x (or `:cx`) | split: outside goes to noise, inside is selected |
 | shift+right click | clear the contour |
-| FeatureView menu > "Contour per epoch ellipses" | one ellipse per drift epoch |
+| Contour menu > "Contour per epoch ellipses" | one ellipse per drift epoch |
 
 The preview shows:
 - the contour, in the chosen box (outlined in grey);
@@ -38,6 +38,10 @@ The preview shows:
   in the other projections;
 - in the FeatureView's status bar: the box, the mode, sigma, and how many spikes fall
   outside, out of all of the unit's spikes.
+
+The keyboard actions live in a **Contour** menu in the menu bar and act on the FeatureView
+you last shift+clicked, so they work with several FeatureViews open (phy names the extra
+ones "FeatureView (1)", ...).
 
 The chosen box stays chosen while you move between units, so you can step through units
 and press alt+x where it helps.

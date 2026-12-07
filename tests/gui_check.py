@@ -29,7 +29,12 @@ c = TemplateController(model=load_model(ks/"params.py"), dir_path=ks,
 gui = c.create_gui(); gui.show()
 t0 = time.time()
 while not c.supervisor.cluster_view.is_ready() and time.time()-t0 < 120: app.processEvents()
-sup = c.supervisor; tool = c.feature_contour; v = tool.view
+from phy.cluster.views import FeatureView as _FV
+if len([x for x in gui.views if isinstance(x, _FV)]) < 2:   # two FeatureViews, as in a saved layout
+    gui.create_and_add_view("FeatureView"); pump()
+fvs = [x for x in gui.views if isinstance(x, _FV)]
+print("feature views", [x.name for x in fvs], flush=True)
+sup = c.supervisor; v = fvs[0]; tool = v._contour
 spc = sup.clustering.spikes_per_cluster
 good = [x for x in sup.clustering.cluster_ids if sup.cluster_meta.get("group", x) == "good"]
 cid = max(good, key=lambda x: len(spc[x]))
@@ -47,11 +52,11 @@ print(flush=True); print("box", tool.box, "dims", v.grid_dim[0][1], "kind", tool
 tool.on_mouse_wheel(Bunch(modifiers=("Shift",), delta=-1.)); pump()
 print("after wheel down sigma", tool.sigma, v.ex_status)
 snap("fc_ellipse.png")
-v.actions.run("contour_per_epoch_ellipses", True); pump()
+c.feature_contour_actions.run("contour_per_epoch_ellipses", True); pump()
 print("per-epoch ellipses", [p.epoch for p in tool.current.fit.parts], v.ex_status, flush=True)
 snap("fc_ellipse_epochs.png")
-v.actions.run("contour_per_epoch_ellipses", False)
-v.actions.run("contour_sigma", 2.75)
+c.feature_contour_actions.run("contour_per_epoch_ellipses", False)
+c.feature_contour_actions.run("contour_sigma", 2.75)
 click(1, 1); pump()     # diagonal: time,1A
 print("diag", v.grid_dim[1][1], tool.current.fit.kind, [p.epoch for p in tool.current.fit.parts], v.ex_status)
 snap("fc_band.png")
@@ -60,7 +65,10 @@ parent_group = sup.cluster_meta.get("group", cid)
 mask = tool.current.fit.d > tool.sigma
 spikes = np.asarray(tool.current.data.spike_ids)
 before = set(sup.clustering.cluster_ids)
-v.actions.run('contour_split')
+from phy.gui.qt import Qt
+from PyQt5.QtTest import QTest
+gui.activateWindow(); gui.raise_(); pump()
+QTest.keyClick(gui, Qt.Key_X, Qt.AltModifier)
 t0=time.time()
 while (set(sup.clustering.cluster_ids) == before or sup.selected == [cid] or len(sup.selected) != 1) and time.time()-t0 < 30: app.processEvents()
 pump(400)

@@ -222,6 +222,7 @@ class ContourTool:
     def __init__(self, view, controller, get_epochs):
         self.view, self.controller, self._get_epochs = view, controller, get_epochs
         self.box = None
+        self.on_active = lambda tool: None   # the plugin points its menu actions here
         self.sigma = DEFAULT_SIGMA
         self.per_epoch = False
         self.current = None     # Bunch(cid, spike_ids, fit, mask) of the last preview
@@ -407,6 +408,7 @@ class ContourTool:
             return
         if e.button == "Left":
             ndc = self.view.canvas.window_to_ndc(e.pos)
+            self.on_active(self)
             self.set_box(self.view.canvas.grid.get_closest_box(ndc))
         elif e.button == "Right":
             self.set_box(None)
@@ -506,6 +508,10 @@ class ContourTool:
 # --------------------------------------------------------------------------- #
 class FeatureContourPlugin(IPlugin):
     def attach_to_controller(self, controller):
+        # phy attaches every plugin named in phy_config.py *plus* those passed to the
+        # controller, so a plugin listed in both is attached twice. Only the first counts.
+        if getattr(controller, "feature_contour_plugin", None) is not None:
+            return
         model = controller.model
         epochs_cache = []
 
@@ -523,32 +529,92 @@ class FeatureContourPlugin(IPlugin):
                 epochs_cache.extend(epochs)
             return epochs_cache
 
-        self.tools = []
+        # One tool per FeatureView (a layout can hold several: "FeatureView (1)", ...), but
+        # one set of actions, in a Contour menu, acting on the view last shift+clicked.
+        # Per-view actions would register alt+x once per view: Qt fires neither of two
+        # actions sharing a shortcut, and the `:cx` snippet went to whichever view was
+        # attached last, which need not be the one with the contour.
+        self.tools, self.active = [], None
+        controller.feature_contour_plugin = self
+        self.per_epoch = False
+
+        def activate(tool):
+            self.active = tool
+            controller.feature_contour = tool    # for tests and the IPython view
+
+        def active():
+            if self.active is None or self.active.view._closed:
+                live = [t for t in self.tools if not t.view._closed]
+                with_box = [t for t in live if t.box is not None]
+                activate((with_box or live or [None])[0])
+            return self.active
 
         @connect
         def on_view_attached(view, gui):
             if not isinstance(view, FeatureView) or getattr(view, "_contour", None):
                 return
             tool = ContourTool(view, controller, get_epochs)
+            tool.per_epoch = self.per_epoch
+            tool.on_active = activate
             view._contour = tool
             self.tools.append(tool)
-            controller.feature_contour = tool        # for tests and the IPython view
+            if self.active is None:
+                activate(tool)
 
-            view.actions.separator()
-            view.actions.add(tool.split, name="contour_split", shortcut="alt+x",
-                             alias="cx", docstring="Split the selected unit along the "
-                             "contour: outside -> noise, inside kept and selected.")
-            view.actions.add(tool.set_sigma, name="contour_sigma", alias="sig", prompt=True,
-                             n_args=1, prompt_default=lambda: f"{tool.sigma:g}",
-                             docstring="Contour level in sigma. Example: `3`")
-            view.actions.add(lambda: tool.set_sigma(tool.sigma + SIGMA_STEP),
-                             name="contour_sigma_up", shortcut="alt+shift+up",
-                             docstring="Widen the contour.")
-            view.actions.add(lambda: tool.set_sigma(tool.sigma - SIGMA_STEP),
-                             name="contour_sigma_down", shortcut="alt+shift+down",
-                             docstring="Tighten the contour.")
-            view.actions.add(tool.set_per_epoch, name="contour_per_epoch_ellipses",
-                             checkable=True, checked=tool.per_epoch,
-                             docstring="Off-diagonal boxes: one ellipse per drift epoch.")
-            view.actions.add(lambda: tool.set_box(None), name="contour_clear",
-                             docstring="Remove the contour.")
+        def on_active(f):
+            def run(*args):
+                tool = active()
+                if tool is None:
+                    logger.warning("Contour: no FeatureView is open.")
+                    return
+                return f(tool, *args)
+            run.__name__, run.__doc__ = f.__name__, f.__doc__   # phy names actions by these
+            return run
+
+        @on_active
+        def contour_split(tool):
+            """Split the selected unit along the contour: outside -> noise, inside kept
+            and selected."""
+            tool.split()
+
+        @on_active
+        def contour_sigma(tool, sigma):
+            """Contour level in sigma. Example: `3`"""
+            tool.set_sigma(sigma)
+
+        @on_active
+        def contour_sigma_up(tool):
+            """Widen the contour."""
+            tool.set_sigma(tool.sigma + SIGMA_STEP)
+
+        @on_active
+        def contour_sigma_down(tool):
+            """Tighten the contour."""
+            tool.set_sigma(tool.sigma - SIGMA_STEP)
+
+        @on_active
+        def contour_clear(tool):
+            """Remove the contour."""
+            tool.set_box(None)
+
+        def contour_per_epoch_ellipses(checked):
+            """Off-diagonal boxes: one ellipse per drift epoch."""
+            self.per_epoch = bool(checked)
+            for t in self.tools:
+                t.set_per_epoch(self.per_epoch)
+
+        @connect
+        def on_gui_ready(sender, gui):
+            if sender is not controller:
+                return
+            from phy.gui import Actions
+            a = Actions(gui, name="Contour", menu="&Contour")
+            self.actions = controller.feature_contour_actions = a
+            a.add(contour_split, shortcut="alt+x", alias="cx")
+            a.add(contour_sigma, alias="sig", prompt=True, n_args=1,
+                  prompt_default=lambda: f"{active().sigma:g}" if active() else "3")
+            a.add(contour_sigma_up, shortcut="alt+shift+up")
+            a.add(contour_sigma_down, shortcut="alt+shift+down")
+            a.separator()
+            a.add(contour_per_epoch_ellipses, checkable=True, checked=self.per_epoch)
+            a.add(contour_clear)
