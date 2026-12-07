@@ -8,6 +8,26 @@ The spikes outside the contour become a new cluster labelled `noise`. The spikes
 become a new cluster that keeps the parent's labels (phy's usual split inheritance), and
 that cluster is selected so you can carry on curating it.
 
+![feature_contour in use: shift+click a box, shift+scroll to set sigma, alt+x to split](media/demo.gif)
+
+What happens in the recording (26 s, looping; the caption bar names each command):
+
+| time | command | what you see |
+|---|---|---|
+| 0:00 | (a unit selected) | waveforms on the left, the FeatureView on the right |
+| 0:04 | **shift+click** a box (298A x 298B) | the contour appears in that box, and the spikes outside it turn red in every box |
+| 0:07 | scroll | phy's own zoom, onto the chosen box |
+| 0:08 | **shift+scroll** up | the ellipse grows; fewer red spikes |
+| 0:10 | **shift+scroll** down | the ellipse shrinks to almost nothing; most of the unit turns red |
+| 0:13 | **shift+scroll** up | back out to the level to cut at |
+| 0:19 | **alt+x** | the split: the red spikes leave as a noise cluster, the inside piece is selected (its waveforms redraw on the left) |
+| 0:21 | **shift+scroll** down, then up | the contour, refitted on the cleaned unit, tightened and widened again |
+| 0:23 | scroll | phy's zoom back out to the whole grid |
+| 0:25 | **alt+x** | the second split; no red left |
+
+`media/demo_raw.gif` is the recording without captions;
+`python media/annotate_demo.py` regenerates `media/demo.gif` from it.
+
 ## Install
 
 Add `FeatureContourPlugin` to `~/.phy/phy_config.py`. The plugin directory is already
