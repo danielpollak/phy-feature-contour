@@ -30,16 +30,17 @@ What happens in the recording (26 s, looping; the caption bar names each command
 
 ## Install
 
-Add `FeatureContourPlugin` to `~/.phy/phy_config.py`. The plugin directory is already
-listed there for `epoch_drift`:
+Clone this repo and [phy-epoch-drift](https://github.com/danielpollak/phy-epoch-drift)
+side by side, then add both to `~/.phy/phy_config.py`:
 
 ```python
-c.Plugins.dirs += [r'C:\Users\dan\Documents\phy_plugins']
+c.Plugins.dirs += [r'C:\path\to\folder\holding\both']
 c.TemplateGUI.plugins = ['EpochDriftPlugin', 'FeatureContourPlugin']
 ```
 
-It runs in the `phy3` env (phy 2.0b6) and needs scikit-learn, which is already there. It
-reads its epochs from `../epoch_drift`.
+It needs phy 2.0b6 and scikit-learn. Its epochs come from the epoch_drift plugin,
+found in a sibling folder named `epoch_drift` or `phy-epoch-drift`; without it the
+whole recording is one epoch, and `FeatureContourPlugin` can be listed alone.
 
 ## Use (in the FeatureView)
 
@@ -110,7 +111,11 @@ Ctrl+Z restores the parent with its label.
 
 ## Tests
 
-- **Fits:** `python -m pytest tests` (phy3 env).
+- **Fits:** `python -m pytest tests`.
 - **GUI check:** `python tests/gui_check.py COPY_OF_KILOSORT_DIR OUT_DIR`. This opens a phy
   window on a *copy* of a sort, previews the contours, splits, checks the pieces, undoes,
   and closes without saving.
+
+## License
+
+[MIT](LICENSE)

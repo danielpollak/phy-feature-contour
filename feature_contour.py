@@ -34,7 +34,7 @@ The fit uses every spike of the unit, not just the subset the FeatureView draws.
 Undo is two Ctrl+Z presses: the first takes the noise label off, the second undoes the split.
 
 Enable in ~/.phy/phy_config.py:
-    c.Plugins.dirs += [r'C:\\Users\\dan\\Documents\\phy_plugins']
+    c.Plugins.dirs += [r'/path/to/the/folder/holding/this/one']
     c.TemplateGUI.plugins = [..., 'FeatureContourPlugin']
 """
 import logging
@@ -70,16 +70,27 @@ CONTOUR_COLORS = [(1., 1., 1.), (1., .9, 0.), (0., 1., 1.), (1., 0., 1.),
                   (1., .55, 0.), (.5, 1., 0.), (1., .6, .8), (.6, .6, 1.)]
 CONTOUR_NAMES = ["white", "yellow", "cyan", "magenta", "orange", "lime", "pink", "lilac"]
 
-try:
-    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "epoch_drift"))
-    from epoch_drift import epoch_index, load_epochs  # noqa: E402
-except ImportError:  # pragma: no cover
-    load_epochs = None
+# The epoch_drift plugin, if it sits beside this folder (cloned as epoch_drift or
+# phy-epoch-drift). Without it the whole recording is one epoch.
+load_epochs = None
 
-    def epoch_index(times, epochs):
-        return np.zeros(len(times), int)
-finally:
-    sys.path.pop(0)
+
+def epoch_index(times, epochs):
+    return np.zeros(len(times), int)
+
+
+for _name in ("epoch_drift", "phy-epoch-drift"):
+    _dir = Path(__file__).resolve().parent.parent / _name
+    if not (_dir / "epoch_drift.py").exists():
+        continue
+    sys.path.insert(0, str(_dir))
+    try:
+        from epoch_drift import epoch_index, load_epochs  # noqa: E402,F811
+        break
+    except ImportError:  # pragma: no cover
+        pass
+    finally:
+        sys.path.pop(0)
 
 
 def contour_color(e):
